@@ -22,10 +22,12 @@
       "index.html"
     ],
     "win": {
+      "icon":"icon.ico",
       "target": "nsis",
       "signAndEditExecutable": false
     },
     "nsis": {
+      "installerIcon": "icon.ico",
       "oneClick": false,
       "allowToChangeInstallationDirectory": true
     }
