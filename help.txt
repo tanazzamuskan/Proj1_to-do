@@ -1,0 +1,31 @@
+based on the code in Proj1_to-do's daylist html, Help me build a simple offline desktop to-do app for my own daily use. Build it in stages and stop after each stage so I can review. Explain decisions in plain language, since I want to understand what you ship.
+
+TECH
+- Electron app, UI in HTML, CSS and JavaScript (no heavy framework unless you justify it)
+- Local SQLite database; no server, accounts, cloud sync or network use
+- Target OS: [Windows / macOS / both]
+
+WHAT IT DOES
+1. Day view with two columns: To Do (left) and Done (right). A date header with previous/next arrows and a date picker. A quick-add field at the top of To Do.
+2. Task fields: title (required), description, category, date, start time, end time (both optional), status (todo/done), originalDate, completedAt.
+3. Categories: each has a name and a color, managed in a Settings screen (add, rename, recolor, delete). A task card's background uses its category's color; changing a color recolors every task in that category immediately. Card text switches between black and white for readability. Deleting a category is blocked until its tasks are reassigned.
+4. Clicking a task opens a side panel to edit title, category, start/end time and description, and to delete it. Edits save automatically. Reject an end time earlier than the start time.
+5. Carry-over: any not-done task dated before today moves to today, keeping its description, times and category. Keep originalDate and show "carried from <date>" on the card. Run this on app launch and at midnight if the app is left open. It must be safe to run twice with no duplicates or changes.
+6. Overdue: a not-done task whose end time has passed gets a red outline, rechecked every minute. Marking it done removes the outline. Tasks with no end time never turn red. A task carried over after its end time shows red immediately.
+7. History: browse any past day and see its To Do and Done lists. Done tasks stay on their original date and are never carried over.
+8. Export: a button that writes all data to a JSON backup file.
+
+NON-GOALS (do not build): accounts, sync, mobile, recurring tasks, notifications, sub-tasks, tags, attachments.
+
+STAGES (stop after each)
+Stage 1: Single-file HTML prototype with fake data and no saving: two columns, category colors, task panel, red overdue outline. No logic yet beyond display.
+Stage 2: Wrap in Electron and add SQLite so data survives restarts.
+Stage 3: Carry-over, overdue check, History, Settings, export. Write automated tests for carry-over and overdue logic using fixed fake dates. Cover: yesterday's task, a task carried across three days, a task with no end time, and running carry-over twice.
+Stage 4: Package an installer and give me a manual test checklist (add, edit, delete, mark done, restart, change a category color, change the system date).
+
+RULES
+- Put carry-over and overdue rules in plain functions with no UI code so they can be tested.
+- Store dates as local calendar dates.
+- After each stage, tell me what you built, what you're unsure about, and what I should check.
+- Ask me before making any decision that changes behavior described above.
+make sure to carry decisions and design from the html file and keep the html untouched as a prototype for ui so i can hide or delete later

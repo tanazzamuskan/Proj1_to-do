@@ -1,0 +1,403 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Daylist prototype</title>
+<style>
+/* Layout concept: a calm two-column day board; colour comes only from categories, red is reserved for overdue. */
+:root {
+  --bg: #eef1f5;
+  --surface: #ffffff;
+  --line: #d5dbe4;
+  --ink: #17202b;
+  --ink-2: #566274;
+  --accent: #2b5bd7;
+  --overdue: #ff1100ff;
+  --shadow: 0 8px 28px rgba(20, 30, 50, 0.16);
+  --font: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  color-scheme: light;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #12161c; --surface: #1b212a; --line: #2b3441; --ink: #e8edf3; --ink-2: #9aa6b6;
+    --accent: #7ea2ff; --overdue: #f73b2a; --shadow: 0 8px 28px rgba(0, 0, 0, 0.5);
+    color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #12161c; --surface: #1b212a; --line: #2b3441; --ink: #e8edf3; --ink-2: #9aa6b6;
+  --accent: #7ea2ff; --overdue: #ff301e; --shadow: 0 8px 28px rgba(0, 0, 0, 0.5);
+  color-scheme: dark;
+}
+
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+body { margin: 0; background: var(--bg); color: var(--ink); font: 14px/1.45 var(--font); }
+h1, h2 { margin: 0; }
+
+.bar { display: flex; align-items: center; justify-content: space-between; gap: 12px 20px; flex-wrap: wrap; padding: 14px 20px; }
+.brand { font-size: 16px; font-weight: 700; letter-spacing: -0.01em; }
+.datelabel { font-weight: 600; font-variant-numeric: tabular-nums; }
+.notice { max-width: 1100px; margin: 0 auto 8px; padding: 10px 14px; border: 1px solid var(--accent); border-radius: 8px; background: var(--surface); }
+.tools { display: flex; gap: 6px; flex-wrap: wrap; }
+
+.btn { font: inherit; color: var(--ink); background: var(--surface); border: 1px solid var(--line); border-radius: 6px; padding: 6px 12px; cursor: pointer; }
+.btn:hover { border-color: var(--accent); }
+.btn:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-visible, .card:focus-visible, .tick:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.btn.danger { color: var(--overdue); }
+
+.cols { display: grid; grid-template-columns: 1fr 1fr; gap: 24px; padding: 8px 20px 32px; max-width: 1100px; margin: 0 auto; }
+.col { min-width: 0; }
+.col h2 { font-size: 12px; letter-spacing: 0.08em; text-transform: uppercase; color: var(--ink-2); margin-bottom: 10px; display: flex; gap: 8px; align-items: baseline; }
+.count { font-variant-numeric: tabular-nums; background: var(--line); color: var(--ink); border-radius: 10px; padding: 0 8px; font-size: 11px; }
+
+.add { display: flex; gap: 8px; margin-bottom: 12px; }
+.add input { flex: 1; min-width: 0; }
+input[type="text"], input[type="time"], select, textarea { font: inherit; color: var(--ink); background: var(--surface); border: 1px solid var(--line); border-radius: 6px; padding: 7px 10px; width: 100%; }
+.add select { width: auto; }
+
+ul.list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 12px; }
+.empty { color: var(--ink-2); padding: 14px; border: 1px dashed var(--line); border-radius: 10px; }
+
+.card { display: flex; gap: 12px; align-items: flex-start; padding: 12px 14px; border-radius: 10px; background: var(--c); color: var(--on); cursor: pointer; outline: 0 solid transparent; outline-offset: 3px; }
+.card.late { outline: 3px solid var(--overdue); }
+.card.isdone { opacity: 0.72; }
+.card.isdone .title { text-decoration: line-through; }
+.tick { flex: none; width: 22px; height: 22px; padding: 0; margin-top: 1px; border-radius: 50%; border: 2px solid currentColor; background: transparent; color: inherit; cursor: pointer; display: grid; place-items: center; font-size: 13px; line-height: 1; }
+.body { min-width: 0; }
+.title { font-weight: 600; overflow-wrap: anywhere; }
+.meta { display: flex; flex-wrap: wrap; gap: 2px 10px; font-size: 12px; margin-top: 2px; opacity: 0.92; }
+.num { font-variant-numeric: tabular-nums; }
+.tag { border: 1px solid currentColor; border-radius: 4px; padding: 0 5px; font-size: 11px; }
+
+/* Task panel */
+#panel { position: fixed; top: 0; right: 0; bottom: 0; width: min(380px, 100%); background: var(--surface); border-left: 1px solid var(--line); box-shadow: var(--shadow); padding: 20px; overflow: auto; display: flex; flex-direction: column; gap: 6px; z-index: 5; }
+.panel-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px; }
+.panel-head h2 { font-size: 16px; }
+#panel label { font-size: 12px; color: var(--ink-2); margin-top: 8px; }
+.row2 { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+.row2 label { display: block; margin-bottom: 4px; }
+.err { color: var(--overdue); margin: 4px 0 0; font-size: 13px; }
+.hint { color: var(--ink-2); margin: 8px 0 0; font-size: 13px; }
+.panel-actions { display: flex; gap: 8px; margin-top: 16px; }
+
+/* Settings dialog */
+dialog { border: 1px solid var(--line); border-radius: 12px; background: var(--surface); color: var(--ink); padding: 20px; width: min(440px, 92vw); box-shadow: var(--shadow); }
+dialog::backdrop { background: rgba(10, 14, 20, 0.5); }
+dialog h2 { font-size: 16px; margin-bottom: 4px; }
+.catrow { display: grid; grid-template-columns: 44px 1fr; gap: 10px; align-items: center; margin-top: 10px; }
+.catrow input[type="color"] { width: 44px; height: 34px; padding: 2px; border: 1px solid var(--line); border-radius: 6px; background: var(--surface); cursor: pointer; }
+.dialog-actions { display: flex; justify-content: space-between; margin-top: 18px; }
+
+/* Mini view: stands in for a small always-on-top window */
+#mini { width: min(340px, 100%); margin: 8px auto 24px; padding: 14px; background: var(--surface); border: 1px solid var(--line); border-radius: 14px; box-shadow: var(--shadow); }
+#mini h2 { font-size: 12px; letter-spacing: 0.08em; text-transform: uppercase; color: var(--ink-2); margin-bottom: 10px; }
+#mini .card { padding: 10px 12px; }
+.more { color: var(--ink-2); margin: 10px 2px 0; font-size: 13px; }
+body.mini .hide-mini { display: none; }
+body.mini .bar { justify-content: center; }
+
+@media (max-width: 700px) { .cols { grid-template-columns: 1fr; } }
+@media (prefers-reduced-motion: no-preference) { .card, .btn { transition: opacity 0.15s, border-color 0.15s; } }
+</style>
+</head>
+<body>
+
+<header class="bar">
+  <div class="brand">Daylist</div>
+  <div class="datelabel hide-mini" id="dateLabel"></div>
+  <div class="tools">
+    <button class="btn" id="miniBtn">Mini view</button>
+    <button class="btn hide-mini" id="simBtn" title="Prototype only: pretends midnight has just passed">Demo: next day</button>
+    <button class="btn hide-mini" id="settingsBtn">Categories</button>
+    <button class="btn hide-mini" id="themeBtn">Theme</button>
+  </div>
+</header>
+
+<div class="notice" id="notice" role="status" hidden></div>
+
+<main class="cols hide-mini" id="full">
+  <section class="col" aria-labelledby="todoH">
+    <h2 id="todoH">To do <span class="count" id="todoCount">0</span></h2>
+    <form class="add" id="addForm">
+      <input id="addTitle" type="text" placeholder="Add a task and press Enter" aria-label="New task title" autocomplete="off">
+      <select id="addCat" aria-label="Category"></select>
+      <button class="btn" type="submit">Add</button>
+    </form>
+    <ul class="list" id="todoList"></ul>
+  </section>
+  <section class="col" aria-labelledby="doneH">
+    <h2 id="doneH">Done <span class="count" id="doneCount">0</span></h2>
+    <ul class="list" id="doneList"></ul>
+  </section>
+</main>
+
+<section id="mini" hidden aria-label="Next three tasks">
+  <h2>Next up</h2>
+  <ul class="list" id="miniList"></ul>
+  <p class="more" id="miniMore" hidden></p>
+</section>
+
+<aside id="panel" hidden aria-label="Task details">
+  <div class="panel-head"><h2>Task</h2><button class="btn" id="pClose">Close</button></div>
+  <label for="pTitle">Title</label>
+  <input id="pTitle" type="text" autocomplete="off">
+  <label for="pCat">Category</label>
+  <select id="pCat"></select>
+  <div class="row2">
+    <div><label for="pStart">Start</label><input id="pStart" type="time"></div>
+    <div><label for="pEnd">End</label><input id="pEnd" type="time"></div>
+  </div>
+  <p class="err" id="pErr" hidden>End time must be after the start time.</p>
+  <label for="pDesc">Description</label>
+  <textarea id="pDesc" rows="6" placeholder="Notes that travel with this task if it carries over"></textarea>
+  <p class="hint" id="pCarried" hidden></p>
+  <div class="panel-actions">
+    <button class="btn" id="pDone"></button>
+    <button class="btn danger" id="pDelete">Delete</button>
+  </div>
+</aside>
+
+<dialog id="settings">
+  <h2>Categories</h2>
+  <p class="hint" style="margin-top:0">Change a colour and every task in that category updates.</p>
+  <div id="catRows"></div>
+  <div class="dialog-actions">
+    <button class="btn" id="catAdd">Add category</button>
+    <button class="btn" id="catClose">Done</button>
+  </div>
+</dialog>
+
+<script>
+(() => {
+  const $ = (s) => document.querySelector(s);
+  const pad = (n) => String(n).padStart(2, '0');
+  const ymd = (d) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+  const addDays = (s, n) => { const [y, m, d] = s.split('-').map(Number); return ymd(new Date(y, m - 1, d + n)); };
+  // The app's clock. "shift" lets the demo button jump to just after midnight.
+  let shift = 0;
+  const clock = () => new Date(Date.now() + shift);
+  const todayStr = () => ymd(clock());
+  const toMin = (t) => (t ? Number(t.slice(0, 2)) * 60 + Number(t.slice(3, 5)) : null);
+  const fromMin = (m) => `${pad(Math.floor(m / 60))}:${pad(m % 60)}`;
+  const nowMin = () => { const d = clock(); return d.getHours() * 60 + d.getMinutes(); };
+  const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  const longDate = (s) => { const [y, m, d] = s.split('-').map(Number); return new Date(y, m - 1, d).toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short' }); };
+  const shortDate = (s) => { const [y, m, d] = s.split('-').map(Number); return new Date(y, m - 1, d).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' }); };
+
+  // Pick black or white text, whichever contrasts more with the category colour.
+  function inkOn(hex) {
+    const n = parseInt(hex.slice(1), 16);
+    const ch = [(n >> 16) & 255, (n >> 8) & 255, n & 255].map((v) => { v /= 255; return v <= 0.03928 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4); });
+    const L = 0.2126 * ch[0] + 0.7152 * ch[1] + 0.0722 * ch[2];
+    return 1.05 / (L + 0.05) >= (L + 0.05) / 0.06 ? '#ffffff' : '#12161c';
+  }
+
+  // ---- Fake data (relative to now so the overdue outline is visible) ----
+  const cats = [
+    { id: 'work', name: 'Work', color: '#3b6fd8' },
+    { id: 'personal', name: 'Personal', color: '#2f9e6e' },
+    { id: 'health', name: 'Health', color: '#d9822b' },
+    { id: 'learning', name: 'Learning', color: '#8a5cd0' },
+    { id: 'errands', name: 'Errands', color: '#c9477a' },
+  ];
+  const catById = (id) => cats.find((c) => c.id === id) || cats[0];
+
+  const t0 = todayStr(), d1 = addDays(t0, -1), d2 = addDays(t0, -2);
+  const n = nowMin();
+  const at = (off, max) => fromMin(Math.max(0, Math.min(max || 1439, n + off)));
+  let uid = 0;
+  const mk = (o) => Object.assign({ id: ++uid, desc: '', start: '', end: '', done: false }, o, { orig: o.orig || o.date });
+  let tasks = [
+    mk({ title: 'Send weekly report to Priya', cat: 'work', date: t0, orig: d1, start: at(-150), end: at(-30), desc: 'Include the churn numbers and the Q4 funnel chart.' }),
+    mk({ title: 'Review PRD with engineering', cat: 'work', date: t0, start: at(10, 1370), end: at(70), desc: 'Bring the open decisions list.' }),
+    mk({ title: 'Gym: lower body', cat: 'health', date: t0, start: at(120, 1380), end: at(180) }),
+    mk({ title: 'Call the bank about the card', cat: 'errands', date: t0, end: at(230) }),
+    mk({ title: 'Read 20 pages of Inspired', cat: 'learning', date: t0, start: at(260, 1400), end: at(290) }),
+    mk({ title: 'Buy groceries', cat: 'errands', date: t0, orig: d2, desc: 'Eggs, rice, coffee filters.' }),
+    mk({ title: 'Morning walk', cat: 'health', date: t0, start: at(-420), end: at(-390), done: true }),
+    mk({ title: 'Prepare standup notes', cat: 'work', date: t0, start: at(-300), end: at(-280), done: true }),
+  ];
+
+  let currentDay = t0; // the app only ever shows this one day
+  let selectedId = null;
+
+  const overdue = (t) => t.date === todayStr() && !t.done && t.end && toMin(t.end) < nowMin();
+  const sortKey = (t) => { const s = toMin(t.start); if (s != null) return s; const e = toMin(t.end); return e != null ? e : 9999; };
+  const metaText = (t) => (t.start && t.end ? `${t.start}–${t.end}` : t.end ? `by ${t.end}` : t.start ? `from ${t.start}` : 'No time set');
+
+  function cardHTML(t) {
+    const c = catById(t.cat);
+    const late = overdue(t);
+    const carried = t.orig !== t.date ? `<span class="tag">carried from ${esc(shortDate(t.orig))}</span>` : '';
+    return `<li><div class="card${late ? ' late' : ''}${t.done ? ' isdone' : ''}" data-id="${t.id}" tabindex="0" role="button" style="--c:${c.color};--on:${inkOn(c.color)}">
+      <button class="tick" data-tick="${t.id}" aria-label="${t.done ? 'Mark not done' : 'Mark done'}">${t.done ? '✓' : ''}</button>
+      <div class="body"><div class="title">${esc(t.title) || 'Untitled task'}</div>
+      <div class="meta"><span class="num">${metaText(t)}</span>${late ? '<span class="tag">Overdue</span>' : ''}${carried}<span>${esc(c.name)}</span></div></div></div></li>`;
+  }
+
+  function renderLists() {
+    const day = tasks;
+    const todo = day.filter((t) => !t.done).sort((a, b) => sortKey(a) - sortKey(b));
+    const done = day.filter((t) => t.done).sort((a, b) => sortKey(a) - sortKey(b));
+    $('#todoList').innerHTML = todo.length ? todo.map(cardHTML).join('') : '<li class="empty">Nothing left for this day.</li>';
+    $('#doneList').innerHTML = done.length ? done.map(cardHTML).join('') : '<li class="empty">Nothing done yet.</li>';
+    $('#todoCount').textContent = todo.length;
+    $('#doneCount').textContent = done.length;
+    $('#dateLabel').textContent = longDate(currentDay) + ' · Today';
+    renderMini();
+  }
+
+  function renderMini() {
+    const up = tasks.filter((t) => t.date === todayStr() && !t.done)
+      .sort((a, b) => (overdue(b) - overdue(a)) || (sortKey(a) - sortKey(b)));
+    $('#miniList').innerHTML = up.length ? up.slice(0, 3).map(cardHTML).join('') : '<li class="empty">All clear for today.</li>';
+    const more = up.length - 3;
+    $('#miniMore').hidden = more <= 0;
+    $('#miniMore').textContent = `+ ${more} more in the full view`;
+  }
+
+  function fillCatSelects() {
+    const opts = cats.map((c) => `<option value="${c.id}">${esc(c.name)}</option>`).join('');
+    ['#addCat', '#pCat'].forEach((s) => { const el = $(s); const v = el.value; el.innerHTML = opts; if (v) el.value = v; });
+  }
+
+  // ---- Task panel ----
+  const taskById = (id) => tasks.find((t) => t.id === Number(id));
+
+  function openPanel(id) {
+    const t = taskById(id);
+    if (!t) return;
+    selectedId = t.id;
+    $('#pTitle').value = t.title;
+    $('#pCat').value = t.cat;
+    $('#pStart').value = t.start;
+    $('#pEnd').value = t.end;
+    $('#pDesc').value = t.desc;
+    $('#pErr').hidden = true;
+    $('#pCarried').hidden = t.orig === t.date;
+    $('#pCarried').textContent = `Carried over from ${longDate(t.orig)}. The description and times came with it.`;
+    $('#pDone').textContent = t.done ? 'Mark not done' : 'Mark done';
+    resetDelete();
+    $('#panel').hidden = false;
+  }
+  function closePanel() { selectedId = null; $('#panel').hidden = true; }
+  const cur = () => taskById(selectedId);
+
+  $('#pTitle').addEventListener('input', (e) => { const t = cur(); if (t) { t.title = e.target.value; renderLists(); } });
+  $('#pCat').addEventListener('change', (e) => { const t = cur(); if (t) { t.cat = e.target.value; renderLists(); } });
+  $('#pDesc').addEventListener('input', (e) => { const t = cur(); if (t) t.desc = e.target.value; });
+  function onTime() {
+    const t = cur(); if (!t) return;
+    const s = $('#pStart').value, e = $('#pEnd').value;
+    if (s && e && toMin(e) <= toMin(s)) { $('#pErr').hidden = false; return; }
+    $('#pErr').hidden = true;
+    t.start = s; t.end = e; renderLists();
+  }
+  $('#pStart').addEventListener('input', onTime);
+  $('#pEnd').addEventListener('input', onTime);
+  $('#pDone').addEventListener('click', () => { const t = cur(); if (!t) return; t.done = !t.done; $('#pDone').textContent = t.done ? 'Mark not done' : 'Mark done'; renderLists(); });
+  $('#pClose').addEventListener('click', closePanel);
+
+  let delArmed = false, delTimer = 0;
+  function resetDelete() { delArmed = false; clearTimeout(delTimer); $('#pDelete').textContent = 'Delete'; }
+  $('#pDelete').addEventListener('click', () => {
+    if (!delArmed) { delArmed = true; $('#pDelete').textContent = 'Click again to delete'; delTimer = setTimeout(resetDelete, 3000); return; }
+    const i = tasks.findIndex((t) => t.id === selectedId);
+    if (i >= 0) tasks.splice(i, 1);
+    resetDelete(); closePanel(); renderLists();
+  });
+
+  // ---- Clicks on cards (full and mini) ----
+  function onCardClick(e) {
+    const tick = e.target.closest('[data-tick]');
+    if (tick) {
+      const t = taskById(tick.dataset.tick);
+      if (t) { t.done = !t.done; if (selectedId === t.id) $('#pDone').textContent = t.done ? 'Mark not done' : 'Mark done'; renderLists(); }
+      return;
+    }
+    const card = e.target.closest('.card[data-id]');
+    if (card && !document.body.classList.contains('mini')) openPanel(card.dataset.id);
+  }
+  ['#full', '#mini'].forEach((s) => {
+    $(s).addEventListener('click', onCardClick);
+    $(s).addEventListener('keydown', (e) => { if (e.key === 'Enter' && e.target.classList.contains('card')) onCardClick(e); });
+  });
+
+  // ---- Add task ----
+  $('#addForm').addEventListener('submit', (e) => {
+    e.preventDefault();
+    const title = $('#addTitle').value.trim();
+    if (!title) return;
+    tasks.push(mk({ title, cat: $('#addCat').value, date: currentDay }));
+    $('#addTitle').value = '';
+    renderLists();
+  });
+
+  // ---- New day: clear Done, carry unfinished To do forward ----
+  let noticeTimer = 0;
+  function showNotice(msg) {
+    $('#notice').textContent = msg;
+    $('#notice').hidden = false;
+    clearTimeout(noticeTimer);
+    noticeTimer = setTimeout(() => { $('#notice').hidden = true; }, 9000);
+  }
+  function rollover(newDay) {
+    const cleared = tasks.filter((t) => t.done).length;
+    tasks = tasks.filter((t) => !t.done);
+    tasks.forEach((t) => { t.date = newDay; }); // same task, new date: description, times and category stay
+    currentDay = newDay;
+    if (selectedId != null && !taskById(selectedId)) closePanel();
+    showNotice(`New day. Cleared ${cleared} done task${cleared === 1 ? '' : 's'} and carried over ${tasks.length} unfinished.`);
+  }
+  function tick() {
+    if (todayStr() !== currentDay) rollover(todayStr());
+    renderLists();
+  }
+  $('#simBtn').addEventListener('click', () => {
+    const d = clock();
+    const nextMidnight = new Date(d.getFullYear(), d.getMonth(), d.getDate() + 1, 0, 0, 5);
+    shift += nextMidnight - d;
+    tick();
+  });
+
+  // ---- Categories dialog ----
+  function renderCatRows() {
+    $('#catRows').innerHTML = cats.map((c) => `<div class="catrow"><input type="color" value="${c.color}" data-color="${c.id}" aria-label="Colour for ${esc(c.name)}"><input type="text" value="${esc(c.name)}" data-name="${c.id}" aria-label="Name of category"></div>`).join('');
+  }
+  $('#catRows').addEventListener('input', (e) => {
+    const el = e.target;
+    if (el.dataset.color) catById(el.dataset.color).color = el.value;
+    if (el.dataset.name) { catById(el.dataset.name).name = el.value; fillCatSelects(); }
+    renderLists();
+  });
+  $('#settingsBtn').addEventListener('click', () => { renderCatRows(); $('#settings').showModal(); });
+  $('#catClose').addEventListener('click', () => $('#settings').close());
+  $('#catAdd').addEventListener('click', () => {
+    cats.push({ id: 'c' + (cats.length + 1), name: 'New category', color: '#0f8fa0' });
+    renderCatRows(); fillCatSelects();
+  });
+
+  // ---- Mini view and theme ----
+  $('#miniBtn').addEventListener('click', () => {
+    const on = !document.body.classList.contains('mini');
+    document.body.classList.toggle('mini', on);
+    $('#mini').hidden = !on;
+    $('#miniBtn').textContent = on ? 'Expand' : 'Mini view';
+    closePanel(); renderLists();
+  });
+  const dark = () => (document.documentElement.dataset.theme ? document.documentElement.dataset.theme === 'dark' : matchMedia('(prefers-color-scheme: dark)').matches);
+  const setThemeLabel = () => { $('#themeBtn').textContent = dark() ? 'Light theme' : 'Dark theme'; };
+  $('#themeBtn').addEventListener('click', () => { document.documentElement.dataset.theme = dark() ? 'light' : 'dark'; setThemeLabel(); });
+
+  document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !$('#panel').hidden) closePanel(); });
+
+  fillCatSelects();
+  setThemeLabel();
+  renderLists();
+  setInterval(tick, 30000); // re-check overdue and detect a new day
+})();
+</script>
+</body>
+</html>

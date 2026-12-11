@@ -1,0 +1,598 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self' data:; style-src 'self' 'unsafe-inline'; script-src 'self' 'unsafe-inline'">
+<title>Daylist</title>
+<style>
+:root {
+  --bg: #eef1f5;
+  --surface: #ffffff;
+  --line: #d5dbe4;
+  --ink: #17202b;
+  --ink-2: #566274;
+  --accent: #2b5bd7;
+  --overdue: #ff1100;
+  --shadow: 0 8px 28px rgba(20, 30, 50, 0.16);
+  --font: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  color-scheme: light;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #12161c; --surface: #1b212a; --line: #2b3441; --ink: #e8edf3; --ink-2: #9aa6b6;
+    --accent: #7ea2ff; --overdue: #ff6b5e; --shadow: 0 8px 28px rgba(0, 0, 0, 0.5);
+    color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #12161c; --surface: #1b212a; --line: #2b3441; --ink: #e8edf3; --ink-2: #9aa6b6;
+  --accent: #7ea2ff; --overdue: #ff6b5e; --shadow: 0 8px 28px rgba(0, 0, 0, 0.5);
+  color-scheme: dark;
+}
+
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+body { margin: 0; background: var(--bg); color: var(--ink); font: 14px/1.45 var(--font); }
+h1, h2 { margin: 0; }
+
+.bar { display: flex; align-items: center; justify-content: space-between; gap: 12px 20px; flex-wrap: wrap; padding: 14px 20px; max-width: 1140px; margin: 0 auto; }
+.brand { font-size: 16px; font-weight: 700; letter-spacing: -0.01em; }
+.date-nav { display: flex; align-items: center; gap: 8px; }
+.date-picker { font: inherit; color: var(--ink); background: var(--surface); border: 1px solid var(--line); border-radius: 6px; padding: 4px 8px; }
+.tools { display: flex; gap: 6px; flex-wrap: wrap; }
+
+.btn { font: inherit; color: var(--ink); background: var(--surface); border: 1px solid var(--line); border-radius: 6px; padding: 6px 12px; cursor: pointer; }
+.btn:hover { border-color: var(--accent); }
+.btn:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-visible, .card:focus-visible, .tick:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.btn.danger { color: var(--overdue); }
+
+.cols { display: grid; grid-template-columns: 1fr 1fr; gap: 24px; padding: 8px 20px 32px; max-width: 1140px; margin: 0 auto; }
+.col { min-width: 0; }
+.col h2 { font-size: 12px; letter-spacing: 0.08em; text-transform: uppercase; color: var(--ink-2); margin-bottom: 10px; display: flex; gap: 8px; align-items: baseline; }
+.count { font-variant-numeric: tabular-nums; background: var(--line); color: var(--ink); border-radius: 10px; padding: 0 8px; font-size: 11px; }
+
+.todo-top { display: flex; gap: 8px; align-items: center; margin-bottom: 12px; }
+.add-btn { flex: 1; font-weight: 600; text-align: left; }
+.todo-top select { width: auto; }
+.todo-top input[type="color"] { width: 38px; height: 34px; padding: 2px; border: 1px solid var(--line); border-radius: 6px; background: var(--surface); cursor: pointer; flex: none; }
+input[type="text"], input[type="time"], select, textarea { font: inherit; color: var(--ink); background: var(--surface); border: 1px solid var(--line); border-radius: 6px; padding: 7px 10px; width: 100%; }
+
+ul.list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 12px; }
+.empty { color: var(--ink-2); padding: 14px; border: 1px dashed var(--line); border-radius: 10px; }
+
+.card { display: flex; gap: 12px; align-items: flex-start; padding: 12px 14px; border-radius: 10px; background: var(--c); color: var(--on); cursor: pointer; outline: 0 solid transparent; outline-offset: 3px; }
+.card.late { outline: 3px solid var(--overdue); }
+.card.isdone { opacity: 0.72; }
+.card.isdone .title { text-decoration: line-through; }
+.tick { flex: none; width: 22px; height: 22px; padding: 0; margin-top: 1px; border-radius: 50%; border: 2px solid currentColor; background: transparent; color: inherit; cursor: pointer; display: grid; place-items: center; font-size: 13px; line-height: 1; }
+.body { min-width: 0; flex: 1; }
+.title { font-weight: 600; overflow-wrap: anywhere; }
+.meta { display: flex; flex-wrap: wrap; gap: 2px 10px; font-size: 12px; margin-top: 2px; opacity: 0.92; }
+.cat-name { margin-left: auto; font-style: italic; }
+.num { font-variant-numeric: tabular-nums; }
+.tag { border: 1px solid currentColor; border-radius: 4px; padding: 0 5px; font-size: 11px; }
+
+#panel { position: fixed; top: 0; right: 0; bottom: 0; width: min(380px, 100%); background: var(--surface); border-left: 1px solid var(--line); box-shadow: var(--shadow); padding: 20px; overflow: auto; display: flex; flex-direction: column; gap: 6px; z-index: 5; }
+.panel-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px; }
+.panel-head h2 { font-size: 16px; }
+#panel label { font-size: 12px; color: var(--ink-2); margin-top: 8px; }
+.row2 { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+.row2 label { display: block; margin-bottom: 4px; }
+.err { color: var(--overdue); margin: 4px 0 0; font-size: 13px; }
+.hint { color: var(--ink-2); margin: 8px 0 0; font-size: 13px; }
+.panel-actions { display: flex; gap: 8px; margin-top: 16px; }
+
+dialog { border: 1px solid var(--line); border-radius: 12px; background: var(--surface); color: var(--ink); padding: 20px; width: min(460px, 92vw); box-shadow: var(--shadow); }
+dialog::backdrop { background: rgba(10, 14, 20, 0.5); }
+dialog h2 { font-size: 16px; margin-bottom: 4px; }
+.catrow { display: grid; grid-template-columns: 44px 1fr auto; gap: 10px; align-items: center; margin-top: 10px; }
+.catrow input[type="color"] { width: 44px; height: 34px; padding: 2px; border: 1px solid var(--line); border-radius: 6px; background: var(--surface); cursor: pointer; }
+.dialog-actions { display: flex; justify-content: space-between; margin-top: 18px; }
+
+.gallery { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-top: 6px; }
+.thumb { position: relative; border-radius: 6px; overflow: hidden; border: 1px solid var(--line); aspect-ratio: 1; background: var(--bg); }
+.thumb img { width: 100%; height: 100%; object-fit: cover; display: block; cursor: pointer; }
+.thumb-del { position: absolute; top: 3px; right: 3px; width: 20px; height: 20px; border-radius: 50%; border: none; background: rgba(0,0,0,0.65); color: #fff; cursor: pointer; font-size: 12px; line-height: 1; display: grid; place-items: center; }
+#imgModal { max-width: 90vw; max-height: 90vh; width: auto; padding: 12px; }
+#imgModal img { max-width: 82vw; max-height: 76vh; display: block; border-radius: 8px; }
+
+@media (max-width: 700px) { .cols { grid-template-columns: 1fr; } }
+@media (prefers-reduced-motion: no-preference) { .card, .btn { transition: opacity 0.15s, border-color 0.15s; } }
+</style>
+</head>
+<body>
+
+<header class="bar">
+  <div class="brand">Daylist</div>
+  <div class="date-nav">
+    <button class="btn" id="prevDay" aria-label="Previous day">◀</button>
+    <input class="date-picker" id="datePicker" type="date" aria-label="Select date">
+    <button class="btn" id="nextDay" aria-label="Next day">▶</button>
+  </div>
+  <div class="tools">
+    <button class="btn" id="settingsBtn">Settings</button>
+    <button class="btn" id="exportBtn">Export</button>
+    <button class="btn" id="importBtn">Import</button>
+    <button class="btn" id="themeBtn">Theme</button>
+  </div>
+</header>
+
+<main class="cols">
+  <section class="col" aria-labelledby="todoH">
+    <h2 id="todoH">To do <span class="count" id="todoCount">0</span></h2>
+    <div class="todo-top">
+      <button class="btn add-btn" id="newTaskBtn" type="button">+ New task</button>
+      <button class="btn" id="topCatBtn" type="button">Categories</button>
+    </div>
+    <ul class="list" id="todoList"></ul>
+  </section>
+  <section class="col" aria-labelledby="doneH">
+    <h2 id="doneH">Done <span class="count" id="doneCount">0</span></h2>
+    <ul class="list" id="doneList"></ul>
+  </section>
+</main>
+
+<aside id="panel" hidden aria-label="Task details">
+  <div class="panel-head"><h2 id="panelHeading">Task</h2><button class="btn" id="pClose">Close</button></div>
+  <label for="pTitle">Title</label>
+  <input id="pTitle" type="text" autocomplete="off" placeholder="Task name">
+  <label for="pCat">Category</label>
+  <select id="pCat"></select>
+  <div class="row2">
+    <div><label for="pStart">Start</label><input id="pStart" type="time"></div>
+    <div><label for="pEnd">End</label><input id="pEnd" type="time"></div>
+  </div>
+  <p class="err" id="pErr" hidden>End time must be after the start time.</p>
+  <label for="pDesc">Description</label>
+  <textarea id="pDesc" rows="5" placeholder="Notes that travel with this task if it carries over"></textarea>
+  <label>Images</label>
+  <div>
+    <button class="btn" id="pAddImg" type="button">+ Add images</button>
+    <input id="pImgInput" type="file" accept="image/*" multiple hidden>
+  </div>
+  <div class="gallery" id="pGallery"></div>
+  <p class="hint" id="pCarried" hidden></p>
+  <div class="panel-actions">
+    <button class="btn" id="pCreate" hidden>Create task</button>
+    <button class="btn" id="pDone"></button>
+    <button class="btn danger" id="pDelete">Delete</button>
+  </div>
+</aside>
+
+<dialog id="settings">
+  <h2>Categories</h2>
+  <p class="hint" style="margin-top:0">Add, rename, recolour, or delete categories. Deleting is blocked if tasks still use it.</p>
+  <div id="catRows"></div>
+  <p class="err" id="catErr" hidden></p>
+  <div class="dialog-actions">
+    <button class="btn" id="catAdd">Add category</button>
+    <button class="btn" id="catClose">Done</button>
+  </div>
+</dialog>
+
+<dialog id="imgModal">
+  <img id="imgModalPreview" alt="Task attachment preview">
+  <div class="dialog-actions" style="justify-content: flex-end; margin-top: 10px;">
+    <button class="btn" id="imgModalClose">Close</button>
+  </div>
+</dialog>
+
+<script>
+(() => {
+  const $ = (s) => document.querySelector(s);
+  const pad = (n) => String(n).padStart(2, '0');
+  const ymd = (d) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+  const addDays = (s, n) => {
+    const [y, m, d] = s.split('-').map(Number);
+    return ymd(new Date(y, m - 1, d + n));
+  };
+  const shortDate = (s) => {
+    const [y, m, d] = s.split('-').map(Number);
+    return new Date(y, m - 1, d).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' });
+  };
+  const nowHHMM = () => {
+    const d = new Date();
+    return `${pad(d.getHours())}:${pad(d.getMinutes())}`;
+  };
+  const isOverdue = (t) => {
+    if (!t || t.status === 'done' || !t.endTime) return false;
+    const today = ymd(new Date());
+    if (t.date < today) return true;
+    if (t.date > today) return false;
+    return nowHHMM() > t.endTime;
+  };
+  const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+
+  function inkOn(hex) {
+    const n = parseInt(hex.slice(1), 16);
+    const ch = [(n >> 16) & 255, (n >> 8) & 255, n & 255].map((v) => {
+      v /= 255;
+      return v <= 0.03928 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4);
+    });
+    const L = 0.2126 * ch[0] + 0.7152 * ch[1] + 0.0722 * ch[2];
+    return 1.05 / (L + 0.05) >= (L + 0.05) / 0.06 ? '#ffffff' : '#12161c';
+  }
+
+  let currentDate = ymd(new Date());
+  let cats = [];
+  let tasks = [];
+  let selectedId = null;
+  let panelImages = [];
+
+  function parseImages(raw) {
+    if (Array.isArray(raw)) return raw;
+    try { return JSON.parse(raw || '[]'); } catch { return []; }
+  }
+
+  function renderGallery() {
+    $('#pGallery').innerHTML = panelImages.map((src, i) => `
+      <div class="thumb">
+        <img src="${src}" data-idx="${i}" alt="Task image ${i + 1}">
+        <button class="thumb-del" type="button" data-del="${i}" aria-label="Remove image">×</button>
+      </div>
+    `).join('');
+  }
+
+  const catById = (id) => cats.find((c) => c.id === id) || cats[0] || { id: 'work', name: 'Work', color: '#3b6fd8' };
+
+  function renderCard(t) {
+    const c = catById(t.categoryId);
+    const done = t.status === 'done';
+    const late = isOverdue(t);
+    const timeStr = t.startTime && t.endTime
+      ? `${t.startTime}–${t.endTime}`
+      : (t.startTime || (t.endTime ? `by ${t.endTime}` : 'No time set'));
+    const carried = !done && t.originalDate !== t.date;
+    return `
+      <li class="card ${done ? 'isdone' : ''} ${late ? 'late' : ''}" data-id="${t.id}" style="--c:${c.color};--on:${inkOn(c.color)}" tabindex="0">
+        <button class="tick" type="button" aria-label="${done ? 'Mark not done' : 'Mark done'}">${done ? '✓' : ''}</button>
+        <div class="body">
+          <div class="title">${esc(t.title)}</div>
+          <div class="meta">
+            <span class="num">${esc(timeStr)}</span>
+            ${late ? '<span class="tag">Overdue</span>' : ''}
+            ${carried ? `<span class="tag">carried from ${esc(shortDate(t.originalDate))}</span>` : ''}
+            <span class="cat-name">${esc(c.name)}</span>
+          </div>
+        </div>
+      </li>`;
+  }
+
+  function render() {
+    $('#datePicker').value = currentDate;
+    const todo = tasks.filter((t) => t.status === 'todo');
+    const done = tasks.filter((t) => t.status === 'done');
+    $('#todoCount').textContent = todo.length;
+    $('#doneCount').textContent = done.length;
+    $('#todoList').innerHTML = todo.length ? todo.map(renderCard).join('') : '<li class="empty">Nothing left to do.</li>';
+    $('#doneList').innerHTML = done.length ? done.map(renderCard).join('') : '<li class="empty">Nothing completed yet.</li>';
+
+    const catOpts = cats.map((c) => `<option value="${c.id}">${esc(c.name)}</option>`).join('');
+    const prevCat = $('#pCat').value;
+    $('#pCat').innerHTML = catOpts;
+    if (prevCat && cats.some((c) => c.id === prevCat)) $('#pCat').value = prevCat;
+  }
+
+  async function loadDay(date) {
+    currentDate = date;
+    tasks = await window.daylistApi.getTasksByDate(currentDate);
+    render();
+    if (selectedId && !tasks.some((t) => t.id === selectedId)) {
+      closePanel();
+    }
+  }
+
+  function openNewPanel() {
+    selectedId = null;
+    $('#panelHeading').textContent = 'New task';
+    $('#pTitle').value = '';
+    const firstCat = cats[0] ? cats[0].id : 'work';
+    $('#pCat').value = firstCat;
+    $('#pStart').value = '';
+    $('#pEnd').value = '';
+    $('#pDesc').value = '';
+    panelImages = [];
+    renderGallery();
+    $('#pErr').hidden = true;
+    $('#pCarried').hidden = true;
+    $('#pCreate').hidden = false;
+    $('#pDone').hidden = true;
+    $('#pDelete').hidden = true;
+    $('#panel').hidden = false;
+    $('#pTitle').focus();
+  }
+
+  function openPanel(id) {
+    const t = tasks.find((x) => x.id === id);
+    if (!t) return;
+    selectedId = id;
+    $('#panelHeading').textContent = 'Task';
+    $('#pTitle').value = t.title;
+    $('#pCat').value = t.categoryId;
+    $('#pStart').value = t.startTime || '';
+    $('#pEnd').value = t.endTime || '';
+    $('#pDesc').value = t.description || '';
+    panelImages = parseImages(t.images);
+    renderGallery();
+    $('#pErr').hidden = true;
+    $('#pCreate').hidden = true;
+    $('#pDone').hidden = false;
+    $('#pDelete').hidden = false;
+    $('#pDone').textContent = t.status === 'done' ? 'Mark not done' : 'Mark done';
+    if (t.originalDate !== t.date) {
+      $('#pCarried').textContent = `Carried over from ${t.originalDate}`;
+      $('#pCarried').hidden = false;
+    } else {
+      $('#pCarried').hidden = true;
+    }
+    $('#panel').hidden = false;
+  }
+
+  function closePanel() {
+    selectedId = null;
+    $('#panel').hidden = true;
+  }
+
+  async function savePanelEdits() {
+    if (!selectedId) return;
+    const title = $('#pTitle').value.trim();
+    const startTime = $('#pStart').value;
+    const endTime = $('#pEnd').value;
+    if (startTime && endTime && endTime < startTime) {
+      $('#pErr').hidden = false;
+      return;
+    }
+    $('#pErr').hidden = true;
+    if (!title) return;
+
+    const updated = await window.daylistApi.updateTask(selectedId, {
+      title,
+      categoryId: $('#pCat').value,
+      startTime,
+      endTime,
+      description: $('#pDesc').value,
+      images: panelImages
+    });
+    if (updated) {
+      const idx = tasks.findIndex((t) => t.id === selectedId);
+      if (idx !== -1) tasks[idx] = updated;
+      render();
+    }
+  }
+
+  async function toggleDone(id) {
+    const t = tasks.find((x) => x.id === id);
+    if (!t) return;
+    const nextStatus = t.status === 'done' ? 'todo' : 'done';
+    const completedAt = nextStatus === 'done' ? new Date().toISOString() : null;
+    const updated = await window.daylistApi.updateTask(id, { status: nextStatus, completedAt });
+    if (updated) {
+      const idx = tasks.findIndex((x) => x.id === id);
+      if (idx !== -1) tasks[idx] = updated;
+      render();
+      if (selectedId === id) {
+        $('#pDone').textContent = updated.status === 'done' ? 'Mark not done' : 'Mark done';
+      }
+    }
+  }
+
+  $('#newTaskBtn').addEventListener('click', openNewPanel);
+
+  $('#pCreate').addEventListener('click', async () => {
+    const title = $('#pTitle').value.trim();
+    if (!title) return;
+    const startTime = $('#pStart').value;
+    const endTime = $('#pEnd').value;
+    if (startTime && endTime && endTime < startTime) {
+      $('#pErr').hidden = false;
+      return;
+    }
+    $('#pErr').hidden = true;
+    const newTask = {
+      id: crypto.randomUUID(),
+      title,
+      description: $('#pDesc').value,
+      categoryId: $('#pCat').value || (cats[0] && cats[0].id) || 'work',
+      date: currentDate,
+      startTime,
+      endTime,
+      status: 'todo',
+      originalDate: currentDate,
+      completedAt: null,
+      images: panelImages
+    };
+    const created = await window.daylistApi.createTask(newTask);
+    tasks.push(created);
+    closePanel();
+    render();
+  });
+
+  function handleListClick(e) {
+    const card = e.target.closest('.card');
+    if (!card) return;
+    const id = card.dataset.id;
+    if (e.target.closest('.tick')) {
+      toggleDone(id);
+    } else {
+      openPanel(id);
+    }
+  }
+
+  $('#todoList').addEventListener('click', handleListClick);
+  $('#doneList').addEventListener('click', handleListClick);
+
+  $('#topCatBtn').addEventListener('click', () => {
+    renderCatRows();
+    $('#settings').showModal();
+  });
+
+  $('#pClose').addEventListener('click', closePanel);
+  $('#pTitle').addEventListener('input', savePanelEdits);
+  $('#pCat').addEventListener('change', savePanelEdits);
+  $('#pStart').addEventListener('change', savePanelEdits);
+  $('#pEnd').addEventListener('change', savePanelEdits);
+  $('#pDesc').addEventListener('input', savePanelEdits);
+
+  $('#pDone').addEventListener('click', () => {
+    if (selectedId) toggleDone(selectedId);
+  });
+
+  $('#pDelete').addEventListener('click', async () => {
+    if (!selectedId) return;
+    const ok = await window.daylistApi.deleteTask(selectedId);
+    if (ok) {
+      tasks = tasks.filter((t) => t.id !== selectedId);
+      closePanel();
+      render();
+    }
+  });
+
+  $('#prevDay').addEventListener('click', () => loadDay(addDays(currentDate, -1)));
+  $('#nextDay').addEventListener('click', () => loadDay(addDays(currentDate, 1)));
+  $('#datePicker').addEventListener('change', (e) => {
+    if (e.target.value) loadDay(e.target.value);
+  });
+
+  function syncThemeBtn() {
+    const attr = document.documentElement.getAttribute('data-theme');
+    const isDark = attr ? attr === 'dark' : window.matchMedia('(prefers-color-scheme: dark)').matches;
+    $('#themeBtn').textContent = isDark ? 'Light theme' : 'Dark theme';
+  }
+
+  $('#themeBtn').addEventListener('click', () => {
+    const attr = document.documentElement.getAttribute('data-theme');
+    const isDark = attr ? attr === 'dark' : window.matchMedia('(prefers-color-scheme: dark)').matches;
+    document.documentElement.setAttribute('data-theme', isDark ? 'light' : 'dark');
+    syncThemeBtn();
+  });
+
+  function renderCatRows() {
+    $('#catErr').hidden = true;
+    $('#catRows').innerHTML = cats.map((c) => `
+      <div class="catrow" data-id="${c.id}">
+        <input type="color" value="${c.color}" aria-label="Colour for ${esc(c.name)}">
+        <input type="text" value="${esc(c.name)}" aria-label="Name for ${esc(c.name)}">
+        <button class="btn danger" type="button">Delete</button>
+      </div>
+    `).join('');
+  }
+
+  $('#settingsBtn').addEventListener('click', () => {
+    renderCatRows();
+    $('#settings').showModal();
+  });
+
+  $('#catRows').addEventListener('input', async (e) => {
+    const row = e.target.closest('.catrow');
+    if (!row) return;
+    const id = row.dataset.id;
+    const color = row.querySelector('input[type="color"]').value;
+    const name = row.querySelector('input[type="text"]').value.trim();
+    if (!name) return;
+    const updated = await window.daylistApi.updateCategory(id, name, color);
+    if (updated) {
+      const idx = cats.findIndex((c) => c.id === id);
+      if (idx !== -1) cats[idx] = updated;
+      render();
+    }
+  });
+
+  $('#catRows').addEventListener('click', async (e) => {
+    if (!e.target.matches('button')) return;
+    const row = e.target.closest('.catrow');
+    if (!row) return;
+    const res = await window.daylistApi.deleteCategory(row.dataset.id);
+    if (!res.ok) {
+      $('#catErr').textContent = res.error || 'Cannot delete category.';
+      $('#catErr').hidden = false;
+      return;
+    }
+    cats = await window.daylistApi.getCategories();
+    renderCatRows();
+    render();
+  });
+
+  $('#catAdd').addEventListener('click', async () => {
+    const id = crypto.randomUUID().slice(0, 8);
+    const created = await window.daylistApi.addCategory(id, 'New category', '#64748b');
+    cats.push(created);
+    renderCatRows();
+    render();
+  });
+
+  $('#catClose').addEventListener('click', () => $('#settings').close());
+
+  $('#exportBtn').addEventListener('click', async () => {
+    await window.daylistApi.exportJson();
+  });
+
+  $('#importBtn').addEventListener('click', async () => {
+    const res = await window.daylistApi.importJson();
+    if (!res.canceled) {
+      await window.daylistApi.carryOverToDate(ymd(new Date()));
+      cats = await window.daylistApi.getCategories();
+      await loadDay(currentDate);
+    }
+  });
+
+  $('#pAddImg').addEventListener('click', () => $('#pImgInput').click());
+  $('#pImgInput').addEventListener('change', async (e) => {
+    const files = Array.from(e.target.files || []);
+    for (const file of files) {
+      const dataUrl = await new Promise((resolve) => {
+        const reader = new FileReader();
+        reader.onload = () => resolve(reader.result);
+        reader.readAsDataURL(file);
+      });
+      panelImages.push(dataUrl);
+    }
+    e.target.value = '';
+    renderGallery();
+    if (selectedId) await savePanelEdits();
+  });
+
+  $('#pGallery').addEventListener('click', async (e) => {
+    const delBtn = e.target.closest('[data-del]');
+    if (delBtn) {
+      panelImages.splice(Number(delBtn.dataset.del), 1);
+      renderGallery();
+      if (selectedId) await savePanelEdits();
+      return;
+    }
+    const img = e.target.closest('img[data-idx]');
+    if (img) {
+      $('#imgModalPreview').src = panelImages[Number(img.dataset.idx)];
+      $('#imgModal').showModal();
+    }
+  });
+
+  $('#imgModalClose').addEventListener('click', () => $('#imgModal').close());
+
+  let lastToday = ymd(new Date());
+
+  async function init() {
+    syncThemeBtn();
+    await window.daylistApi.carryOverToDate(lastToday);
+    cats = await window.daylistApi.getCategories();
+    await loadDay(currentDate);
+
+    setInterval(async () => {
+      const nowToday = ymd(new Date());
+      if (nowToday !== lastToday) {
+        lastToday = nowToday;
+        await window.daylistApi.carryOverToDate(nowToday);
+        if (currentDate === addDays(nowToday, -1)) {
+          await loadDay(nowToday);
+          return;
+        }
+      }
+      render();
+    }, 60000);
+  }
+
+  init();
+})();
+</script>
+</body>
+</html>

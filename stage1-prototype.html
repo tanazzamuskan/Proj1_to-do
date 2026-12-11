@@ -1,0 +1,339 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Daylist — Stage 1 Prototype</title>
+<style>
+/* Calm two-column day board; colour comes only from categories, red is reserved for overdue. */
+:root {
+  --bg: #eef1f5;
+  --surface: #ffffff;
+  --line: #d5dbe4;
+  --ink: #17202b;
+  --ink-2: #566274;
+  --accent: #2b5bd7;
+  --overdue: #ff1100;
+  --shadow: 0 8px 28px rgba(20, 30, 50, 0.16);
+  --font: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  color-scheme: light;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #12161c; --surface: #1b212a; --line: #2b3441; --ink: #e8edf3; --ink-2: #9aa6b6;
+    --accent: #7ea2ff; --overdue: #ff6b5e; --shadow: 0 8px 28px rgba(0, 0, 0, 0.5);
+    color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #12161c; --surface: #1b212a; --line: #2b3441; --ink: #e8edf3; --ink-2: #9aa6b6;
+  --accent: #7ea2ff; --overdue: #ff301e; --shadow: 0 8px 28px rgba(0, 0, 0, 0.5);
+  color-scheme: dark;
+}
+
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+body { margin: 0; background: var(--bg); color: var(--ink); font: 14px/1.45 var(--font); }
+h1, h2 { margin: 0; }
+
+.bar { display: flex; align-items: center; justify-content: space-between; gap: 12px 20px; flex-wrap: wrap; padding: 14px 20px; max-width: 1140px; margin: 0 auto; }
+.brand { font-size: 16px; font-weight: 700; letter-spacing: -0.01em; }
+.date-nav { display: flex; align-items: center; gap: 8px; }
+.datelabel { font-weight: 600; font-variant-numeric: tabular-nums; }
+.date-picker { font: inherit; color: var(--ink); background: var(--surface); border: 1px solid var(--line); border-radius: 6px; padding: 4px 8px; }
+.tools { display: flex; gap: 6px; flex-wrap: wrap; }
+
+.btn { font: inherit; color: var(--ink); background: var(--surface); border: 1px solid var(--line); border-radius: 6px; padding: 6px 12px; cursor: pointer; }
+.btn:hover { border-color: var(--accent); }
+.btn:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-visible, .card:focus-visible, .tick:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.btn.danger { color: var(--overdue); }
+
+.cols { display: grid; grid-template-columns: 1fr 1fr; gap: 24px; padding: 8px 20px 32px; max-width: 1140px; margin: 0 auto; }
+.col { min-width: 0; }
+.col h2 { font-size: 12px; letter-spacing: 0.08em; text-transform: uppercase; color: var(--ink-2); margin-bottom: 10px; display: flex; gap: 8px; align-items: baseline; }
+.count { font-variant-numeric: tabular-nums; background: var(--line); color: var(--ink); border-radius: 10px; padding: 0 8px; font-size: 11px; }
+
+.add { display: flex; gap: 8px; margin-bottom: 12px; }
+.add input { flex: 1; min-width: 0; }
+input[type="text"], input[type="time"], select, textarea { font: inherit; color: var(--ink); background: var(--surface); border: 1px solid var(--line); border-radius: 6px; padding: 7px 10px; width: 100%; }
+.add select { width: auto; }
+
+ul.list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 12px; }
+.empty { color: var(--ink-2); padding: 14px; border: 1px dashed var(--line); border-radius: 10px; }
+
+.card { display: flex; gap: 12px; align-items: flex-start; padding: 12px 14px; border-radius: 10px; background: var(--c); color: var(--on); cursor: pointer; outline: 0 solid transparent; outline-offset: 3px; }
+.card.late { outline: 3px solid var(--overdue); }
+.card.isdone { opacity: 0.72; }
+.card.isdone .title { text-decoration: line-through; }
+.tick { flex: none; width: 22px; height: 22px; padding: 0; margin-top: 1px; border-radius: 50%; border: 2px solid currentColor; background: transparent; color: inherit; cursor: pointer; display: grid; place-items: center; font-size: 13px; line-height: 1; }
+.body { min-width: 0; }
+.title { font-weight: 600; overflow-wrap: anywhere; }
+.meta { display: flex; flex-wrap: wrap; gap: 2px 10px; font-size: 12px; margin-top: 2px; opacity: 0.92; }
+.num { font-variant-numeric: tabular-nums; }
+.tag { border: 1px solid currentColor; border-radius: 4px; padding: 0 5px; font-size: 11px; }
+
+/* Task side panel */
+#panel { position: fixed; top: 0; right: 0; bottom: 0; width: min(380px, 100%); background: var(--surface); border-left: 1px solid var(--line); box-shadow: var(--shadow); padding: 20px; overflow: auto; display: flex; flex-direction: column; gap: 6px; z-index: 5; }
+.panel-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px; }
+.panel-head h2 { font-size: 16px; }
+#panel label { font-size: 12px; color: var(--ink-2); margin-top: 8px; }
+.row2 { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+.row2 label { display: block; margin-bottom: 4px; }
+.err { color: var(--overdue); margin: 4px 0 0; font-size: 13px; }
+.hint { color: var(--ink-2); margin: 8px 0 0; font-size: 13px; }
+.panel-actions { display: flex; gap: 8px; margin-top: 16px; }
+
+/* Settings dialog */
+dialog { border: 1px solid var(--line); border-radius: 12px; background: var(--surface); color: var(--ink); padding: 20px; width: min(440px, 92vw); box-shadow: var(--shadow); }
+dialog::backdrop { background: rgba(10, 14, 20, 0.5); }
+dialog h2 { font-size: 16px; margin-bottom: 4px; }
+.catrow { display: grid; grid-template-columns: 44px 1fr; gap: 10px; align-items: center; margin-top: 10px; }
+.catrow input[type="color"] { width: 44px; height: 34px; padding: 2px; border: 1px solid var(--line); border-radius: 6px; background: var(--surface); cursor: pointer; }
+.dialog-actions { display: flex; justify-content: space-between; margin-top: 18px; }
+
+@media (max-width: 700px) { .cols { grid-template-columns: 1fr; } }
+@media (prefers-reduced-motion: no-preference) { .card, .btn { transition: opacity 0.15s, border-color 0.15s; } }
+</style>
+</head>
+<body>
+
+<header class="bar">
+  <div class="brand">Daylist</div>
+  <div class="date-nav">
+    <button class="btn" id="prevDay" aria-label="Previous day">◀</button>
+    <input class="date-picker" id="datePicker" type="date" aria-label="Select date">
+    <button class="btn" id="nextDay" aria-label="Next day">▶</button>
+  </div>
+  <div class="tools">
+    <button class="btn" id="settingsBtn">Settings</button>
+    <button class="btn" id="exportBtn" title="Export JSON backup (wired in Stage 3)">Export</button>
+    <button class="btn" id="themeBtn">Theme</button>
+  </div>
+</header>
+
+<main class="cols">
+  <section class="col" aria-labelledby="todoH">
+    <h2 id="todoH">To do <span class="count" id="todoCount">0</span></h2>
+    <form class="add" id="addForm">
+      <input id="addTitle" type="text" placeholder="Add a task and press Enter" aria-label="New task title" autocomplete="off">
+      <select id="addCat" aria-label="Category"></select>
+      <button class="btn" type="submit">Add</button>
+    </form>
+    <ul class="list" id="todoList"></ul>
+  </section>
+  <section class="col" aria-labelledby="doneH">
+    <h2 id="doneH">Done <span class="count" id="doneCount">0</span></h2>
+    <ul class="list" id="doneList"></ul>
+  </section>
+</main>
+
+<aside id="panel" hidden aria-label="Task details">
+  <div class="panel-head"><h2>Task</h2><button class="btn" id="pClose">Close</button></div>
+  <label for="pTitle">Title</label>
+  <input id="pTitle" type="text" autocomplete="off">
+  <label for="pCat">Category</label>
+  <select id="pCat"></select>
+  <div class="row2">
+    <div><label for="pStart">Start</label><input id="pStart" type="time"></div>
+    <div><label for="pEnd">End</label><input id="pEnd" type="time"></div>
+  </div>
+  <label for="pDesc">Description</label>
+  <textarea id="pDesc" rows="5" placeholder="Notes that travel with this task if it carries over"></textarea>
+  <p class="hint" id="pCarried" hidden></p>
+  <div class="panel-actions">
+    <button class="btn" id="pDone"></button>
+    <button class="btn danger" id="pDelete">Delete</button>
+  </div>
+</aside>
+
+<dialog id="settings">
+  <h2>Categories</h2>
+  <p class="hint" style="margin-top:0">Preview of category colours (editing &amp; saving wired in Stage 2–3).</p>
+  <div id="catRows"></div>
+  <div class="dialog-actions">
+    <button class="btn" id="catClose">Close</button>
+  </div>
+</dialog>
+
+<script>
+(() => {
+  const $ = (s) => document.querySelector(s);
+  const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+
+  // Pick black or white text, whichever contrasts more with the category colour.
+  function inkOn(hex) {
+    const n = parseInt(hex.slice(1), 16);
+    const ch = [(n >> 16) & 255, (n >> 8) & 255, n & 255].map((v) => {
+      v /= 255;
+      return v <= 0.03928 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4);
+    });
+    const L = 0.2126 * ch[0] + 0.7152 * ch[1] + 0.0722 * ch[2];
+    return 1.05 / (L + 0.05) >= (L + 0.05) / 0.06 ? '#ffffff' : '#12161c';
+  }
+
+  // ---- Fake data for Stage 1 display only ----
+  const today = '2026-12-11';
+  $('#datePicker').value = today;
+
+  const cats = [
+    { id: 'work', name: 'Work', color: '#3b6fd8' },
+    { id: 'personal', name: 'Personal', color: '#2f9e6e' },
+    { id: 'errands', name: 'Errands', color: '#e6b800' },
+    { id: 'health', name: 'Health', color: '#845ef7' }
+  ];
+
+  const tasks = [
+    {
+      id: 't1',
+      title: 'Review Q4 budget notes',
+      description: 'Check travel and software line items before 11am.',
+      categoryId: 'work',
+      date: today,
+      startTime: '09:00',
+      endTime: '10:30',
+      status: 'todo',
+      originalDate: today,
+      completedAt: null,
+      isOverdue: true // Fake flag for Stage 1 display
+    },
+    {
+      id: 't2',
+      title: 'Pick up dry cleaning',
+      description: 'Ticket is in the coat pocket.',
+      categoryId: 'errands',
+      date: today,
+      startTime: '',
+      endTime: '',
+      status: 'todo',
+      originalDate: '2026-12-09',
+      completedAt: null,
+      isOverdue: false
+    },
+    {
+      id: 't3',
+      title: 'Evening run',
+      description: '5km easy pace.',
+      categoryId: 'health',
+      date: today,
+      startTime: '18:00',
+      endTime: '19:00',
+      status: 'todo',
+      originalDate: today,
+      completedAt: null,
+      isOverdue: false
+    },
+    {
+      id: 't4',
+      title: 'Morning standup',
+      description: 'Shared blockers with the team.',
+      categoryId: 'work',
+      date: today,
+      startTime: '09:30',
+      endTime: '09:45',
+      status: 'done',
+      originalDate: today,
+      completedAt: '2026-12-11T09:46:00',
+      isOverdue: false
+    },
+    {
+      id: 't5',
+      title: 'Call dentist',
+      description: 'Booked checkup for next Tuesday.',
+      categoryId: 'personal',
+      date: today,
+      startTime: '',
+      endTime: '',
+      status: 'done',
+      originalDate: today,
+      completedAt: '2026-12-11T11:15:00',
+      isOverdue: false
+    }
+  ];
+
+  const catById = (id) => cats.find((c) => c.id === id) || cats[0];
+
+  function renderCard(t) {
+    const c = catById(t.categoryId);
+    const done = t.status === 'done';
+    const timeStr = t.startTime && t.endTime ? `${t.startTime}–${t.endTime}` : (t.startTime || (t.endTime ? `by ${t.endTime}` : ''));
+    const carried = !done && t.originalDate !== t.date;
+    return `
+      <li class="card ${done ? 'isdone' : ''} ${t.isOverdue && !done ? 'late' : ''}" data-id="${t.id}" style="--c:${c.color};--on:${inkOn(c.color)}" tabindex="0">
+        <button class="tick" type="button" aria-label="${done ? 'Mark not done' : 'Mark done'}">${done ? '✓' : ''}</button>
+        <div class="body">
+          <div class="title">${esc(t.title)}</div>
+          <div class="meta">
+            <span>${esc(c.name)}</span>
+            ${timeStr ? `<span class="num">${esc(timeStr)}</span>` : ''}
+            ${carried ? `<span class="tag">carried from ${esc(t.originalDate)}</span>` : ''}
+          </div>
+        </div>
+      </li>`;
+  }
+
+  function render() {
+    const todo = tasks.filter((t) => t.status === 'todo');
+    const done = tasks.filter((t) => t.status === 'done');
+    $('#todoCount').textContent = todo.length;
+    $('#doneCount').textContent = done.length;
+    $('#todoList').innerHTML = todo.length ? todo.map(renderCard).join('') : '<li class="empty">Nothing left to do.</li>';
+    $('#doneList').innerHTML = done.length ? done.map(renderCard).join('') : '<li class="empty">Nothing completed yet.</li>';
+
+    const catOpts = cats.map((c) => `<option value="${c.id}">${esc(c.name)}</option>`).join('');
+    $('#addCat').innerHTML = catOpts;
+    $('#pCat').innerHTML = catOpts;
+  }
+
+  function openPanel(id) {
+    const t = tasks.find((x) => x.id === id);
+    if (!t) return;
+    $('#pTitle').value = t.title;
+    $('#pCat').value = t.categoryId;
+    $('#pStart').value = t.startTime;
+    $('#pEnd').value = t.endTime;
+    $('#pDesc').value = t.description;
+    $('#pDone').textContent = t.status === 'done' ? 'Mark not done' : 'Mark done';
+    if (t.originalDate !== t.date) {
+      $('#pCarried').textContent = `Carried over from ${t.originalDate}`;
+      $('#pCarried').hidden = false;
+    } else {
+      $('#pCarried').hidden = true;
+    }
+    $('#panel').hidden = false;
+  }
+
+  $('#todoList').addEventListener('click', (e) => {
+    const card = e.target.closest('.card');
+    if (card) openPanel(card.dataset.id);
+  });
+  $('#doneList').addEventListener('click', (e) => {
+    const card = e.target.closest('.card');
+    if (card) openPanel(card.dataset.id);
+  });
+  $('#pClose').addEventListener('click', () => { $('#panel').hidden = true; });
+
+  $('#addForm').addEventListener('submit', (e) => {
+    e.preventDefault();
+  });
+
+  $('#settingsBtn').addEventListener('click', () => {
+    $('#catRows').innerHTML = cats.map((c) => `
+      <div class="catrow">
+        <input type="color" value="${c.color}" disabled>
+        <input type="text" value="${esc(c.name)}" readonly>
+      </div>
+    `).join('');
+    $('#settings').showModal();
+  });
+  $('#catClose').addEventListener('click', () => $('#settings').close());
+
+  $('#themeBtn').addEventListener('click', () => {
+    const cur = document.documentElement.getAttribute('data-theme');
+    document.documentElement.setAttribute('data-theme', cur === 'dark' ? 'light' : 'dark');
+  });
+
+  render();
+})();
+</script>
+</body>
+</html>
