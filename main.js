@@ -12,6 +12,7 @@ function createWindow() {
     height: 760,
     minWidth: 640,
     minHeight: 500,
+    icon: path.join(__dirname, 'icon.ico'),
     webPreferences: {
       preload: path.join(__dirname, 'preload.js'),
       contextIsolation: true,
