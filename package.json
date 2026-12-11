@@ -1,12 +1,37 @@
 {
   "name": "daylist",
-  "version": "0.1.0",
+  "version": "1.0.0",
   "description": "Offline desktop to-do app",
   "main": "main.js",
   "scripts": {
-    "start": "electron ."
+    "start": "electron .",
+    "test": "node --test rules.test.js",
+    "build": "electron-builder --win"
+  },
+  "build": {
+    "appId": "com.daylist.app",
+    "productName": "Daylist",
+    "directories": {
+      "output": "dist"
+    },
+    "files": [
+      "main.js",
+      "preload.js",
+      "db.js",
+      "rules.js",
+      "index.html"
+    ],
+    "win": {
+      "target": "nsis",
+      "signAndEditExecutable": false
+    },
+    "nsis": {
+      "oneClick": false,
+      "allowToChangeInstallationDirectory": true
+    }
   },
   "devDependencies": {
-    "electron": "^35.0.0"
+    "electron": "^35.0.0",
+    "electron-builder": "^25.1.8"
   }
 }
